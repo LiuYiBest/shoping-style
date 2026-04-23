@@ -1,94 +1,118 @@
 # AGENTS
 
-这个文件给后续接手本项目的人类开发者和 AI 协作者使用。目标不是介绍产品，而是缩短理解代码和安全改动的时间。
+这个文件给后续接手本项目的人类开发者和 AI 协作者使用。目标是让接手者快速定位代码入口、理解边界，并在不破坏兼容性的前提下继续改动。
 
-## 先读哪里
-
-按这个顺序进入项目：
+## 建议阅读顺序
 
 1. `package.json`
 2. `app/page.js`
 3. `components/GeneratorStudio.jsx`
-4. `lib/generator-core.js`
-5. `app/globals.css`
+4. `hooks/useEditorState.js`
+5. `hooks/useCanvasInteractions.js`
+6. `lib/generator-state.js`
+7. `lib/generator-renderer.js`
+8. `app/globals.css`
 
 ## 项目事实
 
-- 这是一个纯前端 Next.js App Router 项目。
-- 当前只有一个页面。
-- 主功能全部集中在一个客户端组件 `GeneratorStudio`。
-- 真正的“业务核心”不是 JSX，而是 `lib/generator-core.js`。
-- 仓库当前目录里未发现 `.git`，不要假设可以依赖 git 历史做追溯。
+- 这是一个纯前端 Next.js App Router 项目
+- 当前只有一个页面
+- `GeneratorStudio` 已经降为薄容器，业务逻辑不应再重新堆回这个文件
+- 当前正确性核心在 `lib/generator-state.js`
+- 当前视觉与导出一致性的核心在 `lib/generator-renderer.js`
 
 ## 责任边界
 
-### `components/GeneratorStudio.jsx`
+### `components/`
 
 适合放这里的内容：
 
-- React 状态
-- 事件处理
-- 快捷键
-- 画布拖拽
-- 本地持久化
-- 控制面板 UI
+- 视图结构
+- 表单控件
+- 面板布局
+- 事件接线
 
-不适合继续堆在这里的内容：
+不适合放这里的内容：
 
 - 模板定义
-- 图形几何算法
-- 渲染细节
-- 可复用对象变换逻辑
+- 状态归一化
+- 图层算法
+- Canvas 几何逻辑
 
-### `lib/generator-core.js`
+### `hooks/`
 
 适合放这里的内容：
 
-- 初始状态和模板
-- 数据归一化
-- 几何约束
-- 图层操作
-- Canvas 渲染
-- 导出工具
+- React 状态管理
+- 本地持久化
+- 撤销 / 重做
+- 键盘交互
+- 拖拽流程
 
-新增能力如果同时影响“状态结构 + 画布渲染 + 控件编辑”，优先先改这里，再回到组件接线。
+### `lib/generator-state.js`
+
+适合放这里的内容：
+
+- 初始模板
+- 对象创建
+- 状态归一化
+- 对象约束
+- 图层与选择操作
+- 状态相等比较
+
+### `lib/generator-renderer.js`
+
+适合放这里的内容：
+
+- 画布尺寸计算
+- 命中检测
+- Canvas 绘制
+- 导出 PNG
+
+## 兼容性约束
+
+以下约束默认不能破坏：
+
+- `STORAGE_KEY` 保持不变
+- 状态结构保持：`canvas / blobs / glassCards / texts / selection / meta`
+- 模板 key 保持不变
+- 比例 key 保持不变
+- 预览与导出继续共用同一套渲染逻辑
 
 ## 修改原则
 
-- 不要跳过 `normalizeState()`。任何可导入状态都必须经过归一化。
-- 新增对象类型时，至少同步检查这几处：
-  `create*`、`normalize*`、`getCollection()`、`getSelectedObject()`、`createLayerEntries()`、`hitTest()`、`renderScene()`、面板编辑 UI。
-- 导出尺寸应继续统一由 `EXPORT_SIZE_MAP` 管理，不要把尺寸散落进组件。
-- 比例相关逻辑应继续统一走 `RATIO_MAP` 和 `getCanvasSize()`。
-- 画布上的对象坐标目前是相对值，不是像素值；改动时不要破坏这个约定。
-- 保持“编辑预览”和“导出重绘”使用同一套渲染函数，这是当前实现最重要的正确性来源。
+- 所有导入状态必须走 `normalizeState()`
+- 新增对象类型时，至少同步检查：
+  `create*`、`normalize*`、`getCollection()`、`getSelectedObject()`、`createLayerEntries()`、`hitTest()`、`renderScene()`、侧栏编辑 UI
+- 比例相关逻辑继续统一走 `RATIO_MAP` 和 `getCanvasSize()`
+- 导出尺寸继续统一走 `EXPORT_SIZE_MAP`
+- 画布对象坐标继续保持为相对值，不改成像素值
 
-## 改动前后建议检查
+## 当前验证命令
 
-改动前：
+```bash
+npm run lint
+npm run test
+npm run build
+```
 
-- 确认是否只影响 UI，还是会改状态结构。
-- 确认是否需要兼容旧 JSON 配置。
+## 提交前检查
 
-改动后：
+- 确认 `npm run lint` 通过
+- 确认 `npm run test` 通过
+- 确认 `npm run build` 通过
+- 如涉及交互改动，手动检查模板切换、拖拽、撤销重做、JSON 导入导出、PNG 导出
 
-- 手动验证模板切换。
-- 手动验证拖拽、撤销、重做。
-- 手动验证 JSON 导入导出。
-- 手动验证 PNG 导出尺寸是否正确。
-- 至少执行一次 `npm run build`。
+## 当前测试覆盖
 
-## 优先级最高的工程问题
+`tests/generator-state.test.js` 已覆盖：
 
-- `GeneratorStudio.jsx` 过大，维护成本高。
-- 缺少测试，尤其是 `generator-core.js` 的状态和渲染辅助逻辑。
-- 模板、文案、控件结构耦合在一起，不利于扩展。
+- `normalizeState()`
+- `duplicateSelectedObject()`
+- `deleteSelection()`
+- `reorderSelection()`
+- `centerSelectedObject()`
+- `getCanvasSize()`
 
-## 文档约定
-
-后续如果功能有新增，优先同步更新：
-
-- `README.md`：面向使用者和新接手开发者
-- `PLANS.md`：面向后续迭代安排
-- `HANDOFF.md`：面向阶段性交接
+后续新增核心状态行为时，默认要同步补测试。
 

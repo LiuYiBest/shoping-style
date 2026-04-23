@@ -1,69 +1,106 @@
 # HANDOFF
 
-## 交接摘要
+## 本轮交接摘要
 
 时间：`2026-04-23`
 
-本轮完成的事情：
+本轮已完成：
 
-- 恢复了对当前仓库源码结构的工作记忆
-- 识别出项目的主入口、状态模型、渲染核心和交互边界
-- 新增 `README.md`、`AGENTS.md`、`PLANS.md`、`HANDOFF.md` 四份根目录文档
+- 工程基线修复
+- 编辑器结构拆分
+- 核心库拆分
+- 文案与 metadata 乱码修正
+- 最小逻辑测试补齐
+- 本地运行与构建验证
 
-## 恢复出的项目认知
+## 关键改动
 
-这是一个“毛玻璃壁纸编辑器”，不是通用设计平台。当前实现聚焦在一个明确场景：
+### 工程配置
 
-- 选模板
-- 调背景
-- 添加光斑 / 卡片 / 文本
-- 在画布上拖拽排版
-- 导出成 PNG
+- 更新 `.gitignore`
+- 新增 `eslint.config.mjs`
+- 新增 `vitest.config.mjs`
+- 更新 `package.json` 脚本：
+  - `lint`
+  - `test`
+  - `test:watch`
 
-项目的关键架构判断如下：
+### 编辑器结构
 
-- 页面入口很薄，业务集中在 `GeneratorStudio`
-- 状态、模板、渲染和导出核心集中在 `lib/generator-core.js`
-- 当前是浏览器本地工作流，没有服务端状态
-- 预览和导出共用同一套渲染逻辑，这是当前代码最值得保留的设计点
-
-## 本次阅读后的源代码地图
-
-- `app/page.js`
-  页面入口，只渲染 `GeneratorStudio`
-- `app/layout.js`
-  根布局和页面 metadata
-- `app/globals.css`
-  整个产品界面的视觉皮肤和响应式布局
 - `components/GeneratorStudio.jsx`
-  编辑器主组件，负责状态、历史、交互、面板和本地持久化
+  现在只负责组装页面和管理基础 ref
+- `hooks/useEditorState.js`
+  接管状态、历史、本地持久化、导入导出、对象操作
+- `hooks/useCanvasInteractions.js`
+  接管拖拽、键盘快捷键、画布尺寸同步和命中交互
+- `components/editor/*`
+  接管视图渲染
+
+### 核心逻辑
+
+- `lib/generator-state.js`
+  接管模板、状态归一化、图层操作、对象约束、状态比较
+- `lib/generator-renderer.js`
+  接管 Canvas 渲染、命中检测、尺寸计算和导出
 - `lib/generator-core.js`
-  模板、状态归一化、图层操作、命中检测、Canvas 渲染和导出
+  仅作为兼容 re-export 层保留
 
-## 当前风险
+### 测试
 
-- 项目没有自动化测试。
-- 主组件文件偏大，后续扩展容易变慢。
-- 仓库当前目录未识别到 `.git`，无法依赖本地 git 历史做变更追踪。
-- 终端读取中文文案时出现过乱码表现；这更像是控制台编码问题，但如果后续要大规模改中文文案，建议先在浏览器里做一次真实显示确认。
+新增 `tests/generator-state.test.js`，覆盖：
 
-## 下一位接手者建议
+- `normalizeState()`
+- `duplicateSelectedObject()`
+- `deleteSelection()`
+- `reorderSelection()`
+- `centerSelectedObject()`
+- `getCanvasSize()`
 
-优先做这些事情：
+## 本轮已验证
 
-1. 运行 `npm run dev`，在浏览器里确认编辑器和中文文案显示是否正常。
-2. 运行 `npm run build`，确认当前工程可生产构建。
-3. 开始拆分 `GeneratorStudio.jsx`，先拆面板，再拆 hooks。
-4. 给 `generator-core.js` 增加最小单元测试。
+命令验证：
 
-## 文档维护建议
+- `npm run lint`
+- `npm run test`
+- `npm run build`
 
-后续如果继续迭代：
+运行验证：
 
-- 产品能力变化时更新 `README.md`
-- 协作方式变化时更新 `AGENTS.md`
-- 规划变化时更新 `PLANS.md`
-- 阶段结束时更新 `HANDOFF.md`
+- `npm run start`
+- 访问首页，确认：
+  - 页面可访问
+  - `title` 正常
+  - `meta description` 正常
+  - 中文界面文案正常
 
-这四份文档现在可以作为这个仓库的“外部化记忆”使用。
+## 额外修复
+
+这次顺手修掉了一个真实问题：
+
+- 复制对象时，旧对象 `id` 会覆盖新对象 `id`
+- 现在复制结果会正确生成新 `id`
+
+## 当前剩余工作
+
+尚未完成的高价值后续项：
+
+1. 浏览器内逐项做一次真实交互回归
+2. 如果项目继续迭代，补 Playwright 级别的 UI 冒烟测试
+3. 将模板定义进一步抽离为独立配置
+
+## 提交建议
+
+提交前建议保留这组检查记录：
+
+```bash
+npm run lint
+npm run test
+npm run build
+```
+
+推荐提交说明方向：
+
+```text
+refactor: split editor state and renderer, add lint/test baseline
+```
 
